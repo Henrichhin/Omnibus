@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OmniBus by hin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+  <style>
+    :root{
+      --blue-grad:linear-gradient(135deg,#1a73e8,#283593);
+      --green-grad:linear-gradient(135deg,#00b09b,#96c93d);
+      --bg:#f4f6f9;
+    }
+    *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+    body{margin:0;background:var(--bg);color:#333;padding-bottom:90px;overflow-x:hidden;}
+    h1,h2,h3,p{margin:0;}
+
+    /* ETA 呼吸 + 更新彈跳 */
+    @keyframes breatheUrgent{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.55;transform:scale(.985);}}
+    @keyframes breatheSoon{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.72;transform:scale(.997);}}
+    @keyframes popUpdate{0%{transform:translateY(-4px) scale(.95);opacity:.5;}50%{transform:translateY(2px) scale(1.02);opacity:1;}100%{transform:translateY(0) scale(1);opacity:1;}}
+    .anim-update{animation:popUpdate .4s ease-out;}
+
+    /* 卡片主題色 + 放大 ETA 字 */
+    .theme-red{border:2px solid #ffebee!important;background:#fffcfc!important;}
+    .theme-red .stop-name{color:#d32f2f;}
+    .theme-red .eta-main{color:#f44336;font-weight:800;font-size:20px;animation:breatheUrgent 1.1s ease-in-out infinite;}
+
+    .theme-yellow{border:2px solid #fff8e1!important;background:#fffdf5!important;}
+    .theme-yellow .stop-name{color:#f57f17;}
+    .theme-yellow .eta-main{color:#ffb300;font-weight:800;font-size:20px;animation:breatheSoon 1.8s ease-in-out infinite;}
+
+    .theme-green{border:2px solid #e8f5e9!important;background:#f7fdf7!important;}
+    .theme-green .stop-name{color:#2e7d32;}
+    .theme-green .eta-main{color:#4caf50;font-weight:800;font-size:20px;}
+
+    .theme-grey{border:1px solid #f0f0f0!important;background:#fff!important;}
+    .theme-grey .stop-name{color:#333;}
+    .theme-grey .eta-main{color:#9e9e9e;font-weight:800;font-size:20px;}
+
+    @media(prefers-reduced-motion:reduce){
+      .eta-main,.anim-update{animation:none!important;}
+    }
+
+    /* 頁面過場 */
+    .page{display:none;}
+    .page.active{display:block;animation:pgEnter .35s cubic-bezier(.2,.8,.2,1) forwards;}
+    @keyframes pgEnter{from{opacity:0;transform:scale(.98) translateY(15px);}to{opacity:1;transform:scale(1) translateY(0);}}
+    .stagger{opacity:0;transform:translateY(14px);animation:slideUp .38s cubic-bezier(.18,.89,.32,1.28) forwards;}
+    @keyframes slideUp{to{opacity:1;transform:translateY(0);}}
+
+    .card{border-radius:12px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.04);margin-bottom:12px;transition:border .3s,background .3s;}
+    .badge{border-radius:6px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;color:#fff;}
+    .header{color:#fff;padding:40px 20px 60px;border-radius:0 0 30px 30px;text-align:center;}
+    .sec-title{font-size:15px;font-weight:700;color:#666;margin:20px;display:flex;align-items:center;gap:6px;}
+    .btn-round{border:none;border-radius:20px;padding:8px 16px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;}
+    .tap{transition:transform .15s,background .15s;cursor:pointer;}
+    .tap:active{transform:scale(.97);background:#f0f0f0;}
+
+    .search-wrap{margin:-25px 20px 20px;position:relative;z-index:10;}
+    .search-box{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 4px 15px rgba(0,0,0,.08);display:flex;align-items:center;}
+    .search-box input{border:none;outline:none;font-size:16px;margin-left:10px;width:100%;background:transparent;}
+
+    .h-scroll{display:flex;gap:12px;overflow-x:auto;padding:0 20px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+    .h-scroll::-webkit-scrollbar{display:none;}
+
+    .bottom-nav{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:90%;max-width:400px;background:#fff;border-radius:30px;box-shadow:0 8px 25px rgba(0,0,0,.10);display:flex;justify-content:space-around;padding:8px 10px;z-index:1000;}
+    .nav-pill{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;width:64px;border-radius:20px;color:#888;cursor:pointer;transition:.3s;font-size:11px;}
+    .nav-pill.active{background:#f0f4ff;color:#5e35b1;font-weight:700;transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.15);}
+    .nav-pill.active .material-symbols-outlined{font-variation-settings:'FILL' 1;}
+
+    .tl-wrap{position:relative;padding:10px 20px 20px 45px;}
+    .tl-line{position:absolute;left:34px;top:10px;bottom:30px;width:2px;background:#e0e0e0;z-index:1;}
+    .tl-item{position:relative;margin-bottom:16px;display:flex;align-items:center;}
+    .tl-dot{position:absolute;left:-35px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;z-index:2;}
+
+    /* 微互動 */
+    @keyframes spinOnce{0%{transform:rotate(0deg);}60%{transform:rotate(300deg);}100%{transform:rotate(360deg);}}
+    .icon-sync.anim-spin{animation:spinOnce .6s ease-out;}
+    @keyframes wobbleX{0%{transform:translateX(0);}25%{transform:translateX(-2px);}50%{transform:translateX(2px);}75%{transform:translateX(-1px);}100%{transform:translateX(0);}}
+    .icon-swap.anim-wobble{animation:wobbleX .35s ease-out;}
+    @keyframes favePop{0%{transform:scale(.8);opacity:.8;}50%{transform:scale(1.15);opacity:1;}100%{transform:scale(1);opacity:1;}}
+    .icon-fav-pop.anim-pop{animation:favePop .35s ease-out;}
+    @keyframes btnPulse{0%,100%{transform:scale(1);box-shadow:0 4px 10px rgba(0,0,0,.10);}50%{transform:scale(1.03);box-shadow:0 6px 16px rgba(0,0,0,.16);}}
+    .btn-pulse{animation:btnPulse 1.8s ease-in-out infinite;}
+    @media(prefers-reduced-motion:reduce){
+      .icon-sync.anim-spin,.icon-swap.anim-wobble,.icon-fav-pop.anim-pop,.btn-pulse{animation:none!important;}
+    }
+  </style>
+</head>
+<body>
+
+<!-- 首頁 -->
+<div id="pg-home" class="page active">
+  <div class="header" style="background:var(--blue-grad)">
+    <div style="background:#fff;border-radius:16px;width:60px;height:60px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">
+      <span class="material-symbols-outlined" style="color:#1a73e8;font-size:32px">directions_bus</span>
+    </div>
+    <h1 style="font-size:24px">OmniBus</h1>
+    <p style="font-size:14px;opacity:.9;margin-top:5px">即時巴士 ETA 查詢<br>版本 3.2.1 · 穩定版</p>
+  </div>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <span class="material-symbols-outlined" style="color:#aaa">search</span>
+      <input id="inp-search" type="text" placeholder="搵路線號碼（例：1A、8X）" autocomplete="off" oninput="onSearch()">
+      <span id="btn-clear" class="material-symbols-outlined" style="color:#ccc;display:none;cursor:pointer;padding:4px" onclick="clearSearch()">cancel</span>
+    </div>
+  </div>
+
+  <div id="fav-section" style="display:none;">
+    <div class="sec-title"><span class="material-symbols-outlined" style="color:#ffb300">star</span> 我嘅收藏</div>
+    <div id="fav-list" class="h-scroll"></div>
+  </div>
+
+  <div class="sec-title">
+    <span class="material-symbols-outlined" style="color:#1a73e8">list</span>
+    <span id="lbl-list">全部路線</span> (<span id="lbl-count">讀緊⋯</span>)
+  </div>
+  <div id="route-list" style="display:flex;flex-direction:column;gap:12px;padding:0 20px">
+    <div style="text-align:center;color:#888;padding:20px">攞緊全港巴士數據，等陣先⋯</div>
+  </div>
+</div>
+
+<!-- ETA -->
+<div id="pg-eta" class="page">
+  <div style="display:flex;align-items:center;padding:15px 20px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.03);position:sticky;top:0;z-index:100">
+    <span class="material-symbols-outlined tap" onclick="goPage('home')" style="padding:6px;border-radius:50%">arrow_back</span>
+    <div id="eta-badge" class="badge" style="margin-left:10px;font-size:16px;padding:4px 10px">--</div>
+    <div id="eta-title" style="margin-left:10px;font-size:14px;font-weight:700;color:#555;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">讀緊⋯</div>
+    <span id="btn-fav" class="material-symbols-outlined tap icon-fav-pop" onclick="toggleFav()" style="padding:6px;border-radius:50%;margin-right:4px;">star_border</span>
+    <span id="btn-sync" class="material-symbols-outlined tap icon-sync" onclick="handleSyncTap()" style="padding:6px;border-radius:50%">sync</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;padding:14px 20px 0">
+    <button class="btn-round tap" onclick="flipBound()" style="background:#f0f0f0">
+      <span id="icon-swap" class="material-symbols-outlined icon-swap" style="font-size:18px">swap_horiz</span> 轉方向
+    </button>
+    <div style="font-size:11px;color:#999;display:flex;align-items:center">
+      <span class="material-symbols-outlined" style="font-size:14px;margin-right:4px">autorenew</span>
+      20秒自動更新 (<span id="eta-time">--:--</span>)
+    </div>
+  </div>
+  <div id="tl" class="tl-wrap"></div>
+</div>
+
+<!-- 附近 -->
+<div id="pg-nearby" class="page">
+  <div class="header" style="background:var(--green-grad);padding-bottom:30px">
+    <div style="display:flex;align-items:center;justify-content:center;gap:8px">
+      <span class="material-symbols-outlined" style="font-size:28px">near_me</span>
+      <h1 style="font-size:22px">附近路線</h1>
+    </div>
+    <p style="font-size:13px;opacity:.9;margin-top:5px">撳入去即睇 ETA 詳情</p>
+  </div>
+  <div style="text-align:center;margin-top:-20px;position:relative;z-index:10">
+    <button class="btn-round tap btn-pulse" onclick="doNearby()" style="background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.10);color:#00b09b">
+      再掃過附近巴士站
+    </button>
+  </div>
+  <div id="nearby-list" style="padding:20px 0"></div>
+</div>
+
+<!-- 詳情 -->
+<div id="pg-info" class="page">
+  <div class="header" style="background:var(--blue-grad);padding-bottom:20px">
+    <h1 style="font-size:24px">OmniBus</h1>
+    <p style="font-size:14px;opacity:.9;margin-top:5px">搭巴士搵車更加方便<br>Made by hin</p>
+    <div style="background:rgba(255,255,255,.2);border-radius:12px;padding:10px;margin-top:15px;font-weight:700">✨ 呢個網係由 hin 整架 ✨</div>
+  </div>
+  <div class="sec-title"><span class="material-symbols-outlined" style="color:#1a73e8">notifications_active</span> ETA 顏色解說</div>
+  <div class="card theme-grey" style="margin:0 20px;display:flex;flex-direction:column;gap:12px">
+    <div><span class="eta-main" style="color:#f44336;font-size:16px;">● &lt;2分鐘</span>　紅色呼吸 — 就嚟到站</div>
+    <div><span class="eta-main" style="color:#ffb300;font-size:16px;">● 2-5分鐘</span>　黃色呼吸 — 準備定啦</div>
+    <div><span class="eta-main" style="color:#4caf50;font-size:16px;">● 5-10分鐘</span>　綠色 — 大把時間</div>
+    <div><span class="eta-main" style="color:#9e9e9e;font-size:16px;">● &gt;10分鐘</span>　灰色 — 仲有排</div>
+    <hr style="border:0;border-top:1px solid #e0e0e0;margin:4px 0">
+    <div class="eta-main" style="color:#9e9e9e;font-size:16px;">中途站 0 分 → 就嚟到</div>
+    <div class="eta-main" style="color:#9e9e9e;font-size:16px;">起點站 → 就嚟開車</div>
+    <div class="eta-main" style="color:#9e9e9e;font-size:16px;">終點站 → 就到尾站</div>
+  </div>
+</div>
+
+<!-- 底部導航 -->
+<div class="bottom-nav">
+  <div class="nav-pill active" id="nav-home" onclick="goPage('home')"><span class="material-symbols-outlined">home</span><span>主頁</span></div>
+  <div class="nav-pill" id="nav-nearby" onclick="goPage('nearby')"><span class="material-symbols-outlined">location_on</span><span>附近</span></div>
+  <div class="nav-pill" id="nav-info" onclick="goPage('info')"><span class="material-symbols-outlined">info</span><span>詳情</span></div>
+</div>
+
+<script>
+let stopDict={},routeIndex={},allStops=[],allRoutes=[],initReady=null,autoFetchTimer=null,favs=[];
+const AUTO_REFRESH_MS=20000;
+try{favs=JSON.parse(localStorage.getItem('omnibus_favs'))||[];}catch(e){favs=[];}
+let curRoute='',curCo='KMB',curBound='O';
+
+function safeName(co,id){return stopDict[co+'_'+id]||stopDict[id]||null;}
+
+function getCardTheme(mins,seq,max){
+  if(seq===max)return{text:'就到尾站',theme:'theme-grey'};
+  if(mins===null)return{text:'⚪ --',theme:'theme-grey'};
+  if(seq===1 && mins<=0)return{text:'就嚟開車',theme:'theme-grey'};
+  if(seq>1 && mins<=0)return{text:'就嚟到',theme:'theme-red'};
+  if(mins<=2)return{text:`${mins} 分鐘`,theme:'theme-red'};
+  if(mins<=5)return{text:`${mins} 分鐘`,theme:'theme-yellow'};
+  if(mins<=10)return{text:`${mins} 分鐘`,theme:'theme-green'};
+  return{text:`${mins} 分鐘`,theme:'theme-grey'};
+}
+
+function dist(a,b,c,d){
+  const p=Math.PI/180,co=Math.cos;
+  const x=.5-co((c-a)*p)/2+co(a*p)*co(c*p)*(1-co((d-b)*p))/2;
+  return 12742*Math.asin(Math.sqrt(x));
+}
+
+async function initData(){
+  const[kS,cS]=await Promise.all([
+    fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop').then(r=>r.json()).catch(()=>({data:[] })),  
+    fetch('https://rt.data.gov.hk/v2/transport/citybus/stop').then(r=>r.json()).catch(()=>({data:[] }))
+  ]);
+  for(const s of(kS.data||[])){const n=s.name_tc||'';if(!n)continue;stopDict['KMB_'+s.stop]=n;stopDict[s.stop]=n;allStops.push({id:s.stop,name:n,lat:+s.lat,lng:+s.long,co:'KMB'});}
+  for(const s of(cS.data||[])){const n=s.name_tc||'';if(!n)continue;stopDict['CTB_'+s.stop]=n;stopDict[s.stop]=stopDict[s.stop]||n;allStops.push({id:s.stop,name:n,lat:+s.lat,lng:+s.long,co:'CTB'});}
+
+  const[kR,cR]=await Promise.all([
+    fetch('https://data.etabus.gov.hk/v1/transport/kmb/route/').then(r=>r.json()).catch(()=>({data:[] })),
+    fetch('https://rt.data.gov.hk/v2/transport/citybus/route/ctb').then(r=>r.json()).catch(()=>({data:[] }))
+  ]);
+  const map={};
+  for(const r of(kR.data||[])){if(!r?.route)continue;const k='KMB_'+r.route;if(!map[k]||r.bound==='O')map[k]={co:'KMB',route:r.route,orig:r.orig_tc,dest:r.dest_tc};}
+  for(const r of(cR.data||[])){if(!r?.route)continue;const k='CTB_'+r.route;if(!map[k])map[k]={co:'CTB',route:r.route,orig:r.orig_tc,dest:r.dest_tc};}
+  allRoutes=Object.values(map).sort((a,b)=>a.route.localeCompare(b.route,undefined,{numeric:true}));
+  routeIndex=map;
+
+  renderFavs();
+  renderList(allRoutes);
+}
+window.onload=()=>{initReady=initData();};
+
+function goPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pg-'+id).classList.add('active');
+  document.querySelectorAll('.nav-pill').forEach(n=>n.classList.remove('active'));
+  const np=document.getElementById('nav-'+id);if(np)np.classList.add('active');
+  if(id!=='eta'&&autoFetchTimer){clearTimeout(autoFetchTimer);autoFetchTimer=null;}
+}
+
+function toggleFav(){
+  const key=`${curCo}_${curRoute}`,idx=favs.indexOf(key);
+  if(idx>-1)favs.splice(idx,1);else favs.push(key);
+  try{localStorage.setItem('omnibus_favs',JSON.stringify(favs));}catch(e){}
+  updateFavBtn();renderFavs();
+}
+function updateFavBtn(){
+  const btn=document.getElementById('btn-fav');
+  const isFav=favs.includes(`${curCo}_${curRoute}`);
+  btn.innerText=isFav?'star':'star_border';
+  btn.style.color=isFav?'#ffb300':'inherit';
+  btn.classList.remove('anim-pop');void btn.offsetWidth;btn.classList.add('anim-pop');
+}
+
+function renderFavs(){
+  const sec=document.getElementById('fav-section');
+  const list=document.getElementById('fav-list');
+  if(!favs.length){sec.style.display='none';return;}
+  sec.style.display='block';
+  let h='';
+  favs.forEach(key=>{
+    const info=routeIndex[key];if(!info)return;
+    const bg=info.co==='CTB'?'#f1b221':'#e60012',fc=info.co==='CTB'?'#333':'#fff';
+    h+=`<div class="card tap" onclick="goRoute('${info.route}','${info.co}')" style="min-width:130px;margin:0;padding:12px;scroll-snap-align:start;">
+          <div class="badge" style="background:${bg};color:${fc};padding:2px 6px;font-size:12px;">${info.co} ${info.route}</div>
+          <div style="font-size:13px;font-weight:700;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">去 ${info.dest}</div>
+        </div>`;
+  });
+  list.innerHTML=h;
+}
+
+function onSearch(){
+  const q=document.getElementById('inp-search').value.toUpperCase().trim();
+  document.getElementById('btn-clear').style.display=q?'block':'none';
+  document.getElementById('lbl-list').innerText=q?`搵緊: "${q}"`:'全部路線';
+  renderList(q?allRoutes.filter(r=>r.route.includes(q)):allRoutes);
+}
+function clearSearch(){document.getElementById('inp-search').value='';onSearch();}
+
+function renderList(list){
+  document.getElementById('lbl-count').innerText=list.length;
+  const c=document.getElementById('route-list');
+  if(!list.length){c.innerHTML='<div style="text-align:center;color:#888;padding:20px">搵唔到呢條線喎</div>';return;}
+  let h='';
+  list.slice(0,100).forEach(r=>{
+    const ctb=r.co==='CTB',bg=ctb?'#f1b221':'#e60012',fc=ctb?'#333':'#fff';
+    h+=`<div class="card theme-grey tap" onclick="goRoute('${r.route}','${r.co}')" style="margin:0;display:flex;align-items:center">
+          <div class="badge" style="width:55px;padding:6px 2px;background:${bg};color:${fc}">${r.route}</div>
+          <div style="margin-left:15px;flex:1">
+            <div style="font-size:11px;color:#888;font-weight:700;margin-bottom:2px">${ctb?'城巴 CTB':'九巴 KMB'}</div>
+            <div class="stop-name" style="font-size:14px;font-weight:700">${r.orig||'—'} ➔ ${r.dest||'—'}</div>
+          </div>
+          <span class="material-symbols-outlined" style="color:#ccc">chevron_right</span>
+        </div>`;
+  });
+  if(list.length>100)h+='<div style="text-align:center;color:#aaa;font-size:12px;padding:10px">出住 100 條先，打多啲字再篩下啦</div>';
+  c.innerHTML=h;
+}
+
+function goRoute(route,co){curRoute=route;curCo=co||'KMB';curBound='O';doFetch(false);}
+function flipBound(){
+  curBound=curBound==='O'?'I':'O';
+  const icon=document.getElementById('icon-swap');
+  icon.classList.remove('anim-wobble');void icon.offsetWidth;icon.classList.add('anim-wobble');
+  doFetch(false);
+}
+function handleSyncTap(){
+  const el=document.getElementById('btn-sync');
+  el.classList.remove('anim-spin');void el.offsetWidth;el.classList.add('anim-spin');
+  doFetch(false);
+}
+
+async function doFetch(isAuto=false){
+  goPage('eta');updateFavBtn();
+  if(!isAuto){
+    document.getElementById('eta-title').innerText='讀緊⋯';
+    document.getElementById('tl').innerHTML='<div style="text-align:center;padding:40px;color:#888">問緊政府攞最新數據，等等⋯</div>';
+  }
+  if(initReady)await initReady;
+
+  const rb=document.getElementById('eta-badge');
+  rb.innerText=curRoute;
+  rb.style.background=curCo==='CTB'?'#f1b221':'#e60012';
+  rb.style.color=curCo==='CTB'?'#333':'#fff';
+
+  const timeEl=document.getElementById('eta-time');
+  timeEl.innerText=new Date().toLocaleTimeString('zh-HK',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  if(isAuto){timeEl.classList.remove('anim-update');void timeEl.offsetWidth;timeEl.classList.add('anim-update');}
+
+  try{
+    const dir=curBound==='O'?'outbound':'inbound';
+    let stops=[],etaMap={};
+
+    if(curCo==='KMB'){
+      const[sR,eR]=await Promise.all([
+        fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${curRoute}/${dir}/1`).then(r=>r.json()),
+        fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${curRoute}/1`).then(r=>r.json())
+      ]);
+      stops=sR.data||[];
+      for(const e of(eR.data||[])){
+        if(e.dir===curBound && e.eta)(etaMap[e.seq]=etaMap[e.seq]||[]).push(e);
+      }
+    }else{
+      const sR=await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/ctb/${curRoute}/${dir}`).then(r=>r.json());
+      stops=sR.data||[];
+      if(stops.length){
+        const eRs=await Promise.all(stops.map(s=>
+          fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/ctb/${s.stop}/${curRoute}`).then(r=>r.json()).catch(()=>({data:[]}))
+        ));
+        stops.forEach((s,i)=>{
+          for(const e of(eRs[i].data||[])){
+            if((e.dir===curBound||e.dir===(curBound==='O'?'0':'1')) && e.eta)
+              (etaMap[s.seq]=etaMap[s.seq]||[]).push(e);
+          }
+        });
+      }
+    }
+
+    if(!stops.length){
+      if(!isAuto)document.getElementById('tl').innerHTML='<div style="text-align:center;padding:40px;color:#e60012;font-weight:700">搵唔到呢條線嘅資料，試吓轉方向啦。</div>';
+      return;
+    }
+
+    renderTimeline(stops,etaMap,isAuto);
+
+    if(autoFetchTimer)clearTimeout(autoFetchTimer);
+    autoFetchTimer=setTimeout(()=>doFetch(true),AUTO_REFRESH_MS);
+
+  }catch(e){
+    if(!isAuto)document.getElementById('tl').innerHTML='<div style="text-align:center;padding:40px;color:#e60012">上網有問題，連線失敗。</div>';
+  }
+}
+
+function renderTimeline(stops,etaMap,isAuto){
+  const max=stops.length;
+  const tlContainer=document.getElementById('tl');
+
+  if(!isAuto){
+    const cirBg=curCo==='CTB'?'#f1b221':'#e60012';
+    const cirFc=curCo==='CTB'?'#333':'#fff';
+    const info=routeIndex[`${curCo}_${curRoute}`];
+    if(info?.orig && info?.dest)
+      document.getElementById('eta-title').innerText=curBound==='O'?`${info.orig} ⇄ ${info.dest}`:`${info.dest} ⇄ ${info.orig}`;
+    else{
+      const f=safeName(curCo,stops[0].stop)||'起點';
+      const l=safeName(curCo,stops[max-1].stop)||'終點';
+      document.getElementById('eta-title').innerText=`${f} ⇄ ${l}`;
+    }
+
+    let h='<div class="tl-line"></div>';
+    stops.forEach((s,i)=>{
+      const seq=+s.seq,name=safeName(curCo,s.stop)||`站點 ${s.stop}`;
+      h+=`<div class="tl-item stagger" style="animation-delay:${i*.04}s">
+            <div class="tl-dot" style="background:${cirBg};color:${cirFc}">${seq}</div>
+            <div id="card-seq-${seq}" class="card theme-grey" style="width:100%;display:flex;justify-content:space-between;align-items:center;margin:0;">
+              <div style="flex:1;">
+                <div class="stop-name" style="font-size:16px;font-weight:700;">${name}</div>
+                <div id="sub-seq-${seq}" style="margin-top:6px;display:flex;gap:6px"></div>
+              </div>
+              <div id="main-seq-${seq}" class="eta-main" style="text-align:right;white-space:nowrap;margin-left:15px;display:flex;align-items:center;">--</div>
+            </div>
+          </div>`;
+    });
+    tlContainer.innerHTML=h;
+  }
+
+  // 局部更新
+  stops.forEach(s=>{
+    const seq=+s.seq;
+    const etaArr=(etaMap[seq]||[]).sort((a,b)=>new Date(a.eta)-new Date(b.eta));
+    const mins=etaArr.length?Math.floor((new Date(etaArr[0].eta)-Date.now())/60000):null;
+    const status=getCardTheme(mins,seq,max);
+
+    const card=document.getElementById(`card-seq-${seq}`);
+    if(card)card.className=`card ${status.theme}`;
+
+    const main=document.getElementById(`main-seq-${seq}`);
+    if(main && main.innerText.trim()!==status.text){
+      main.classList.remove('anim-update');void main.offsetWidth;main.classList.add('anim-update');
+      main.innerText=status.text;
+    }
+
+    const sub=document.getElementById(`sub-seq-${seq}`);
+    if(sub){
+      let html='';
+      if(etaArr.length>1){
+        for(let j=1;j<etaArr.length && j<3;j++){
+          const m=Math.floor((new Date(etaArr[j].eta)-Date.now())/60000);
+          html+=`<span style="background:rgba(0,0,0,0.05);padding:2px 6px;border-radius:4px;font-size:13px;color:inherit;font-weight:bold">${Math.max(0,m)} 分</span>`;
+        }
+      }else html='<span style="opacity:0;font-size:13px">--</span>';
+      if(sub.innerHTML!==html){
+        sub.classList.remove('anim-update');void sub.offsetWidth;sub.classList.add('anim-update');
+        sub.innerHTML=html;
+      }
+    }
+  });
+}
+
+function doNearby(){
+  goPage('nearby');
+  const c=document.getElementById('nearby-list');
+  c.innerHTML='<div style="text-align:center;padding:40px;color:#888">定緊位同掃描緊車站⋯</div>';
+  if(!navigator.geolocation){c.innerHTML='<div style="text-align:center;color:red">你部機唔支援定位喎</div>';return;}
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    if(initReady)await initReady;
+    const{latitude:la,longitude:lo}=pos.coords;
+    const near=allStops.map(s=>({...s,d:dist(la,lo,s.lat,s.lng)})).filter(s=>s.d<0.4).sort((a,b)=>a.d-b.d);
+    const uniq=[],seen=new Set();
+    for(const s of near){if(!seen.has(s.name)){uniq.push(s);seen.add(s.name);}if(uniq.length>=4)break;}
+    if(!uniq.length){c.innerHTML='<div style="text-align:center">附近 400 米內冇巴士站。</div>';return;}
+
+    let h=`<div style="padding:0 20px 10px;font-size:14px;color:#555">搵到 ${uniq.length} 個站</div>`;
+    for(const[i,s]of uniq.entries()){
+      const ctb=s.co==='CTB',bg=ctb?'#f1b221':'#e60012',fc=ctb?'#333':'#fff';
+      h+=`<div class="card theme-grey stagger" style="margin:0 20px 20px;padding:16px;animation-delay:${i*.08}s">
+            <div style="font-size:12px;color:#888;margin-bottom:6px">
+              <span class="badge" style="padding:2px 5px;font-size:10px;background:${bg};color:${fc}">${s.co}</span> · ${Math.round(s.d*1000)}m
+            </div>
+            <div class="stop-name" style="font-size:16px;font-weight:700;margin-bottom:4px">${s.name}</div>`;
+      try{
+        const url=ctb?`https://rt.data.gov.hk/v2/transport/citybus/eta/ctb/${s.id}`:`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${s.id}`;
+        const ej=await fetch(url).then(r=>r.json());
+        const rm={};
+        for(const e of(ej.data||[])){if(e.eta)(rm[e.route]=rm[e.route]||[]).push(e);}
+        for(const r in rm){
+          rm[r].sort((a,b)=>new Date(a.eta)-new Date(b.eta));
+          const mins=Math.floor((new Date(rm[r][0].eta)-Date.now())/60000);
+          const status=getCardTheme(mins,2,10);
+          h+=`<div class="tap" onclick="goRoute('${r}','${s.co}')" style="display:flex;justify-content:space-between;border-top:1px solid #f0f0f0;padding:12px 6px 0;margin-top:12px;border-radius:6px">
+                <div style="display:flex;gap:10px">
+                  <div class="badge" style="padding:2px 8px;font-size:14px;background:${bg};color:${fc}">${r}</div>
+                  <div style="font-size:14px;color:#555;align-self:center">去 ${rm[r][0].dest_tc||'尾站'}</div>
+                </div>
+                <div class="eta-main" style="font-size:20px;font-weight:800;color:${status.theme==='theme-red'?'#f44336':status.theme==='theme-yellow'?'#ffb300':status.theme==='theme-green'?'#4caf50':'#9e9e9e'}">${status.text}</div>
+              </div>`;
+        }
+      }catch(e){}
+      h+='</div>';
+    }
+    c.innerHTML=h;
+  },()=>{c.innerHTML='<div style="text-align:center;color:red">定唔到位置</div>';});
+}
+</script>
+</body>
+</html>
+
+
+
+
